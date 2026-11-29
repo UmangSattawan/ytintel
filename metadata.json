@@ -1,0 +1,7 @@
+{
+  "name": "YTIntel Pro",
+  "description": "Premium YouTube Video Intelligence, Deep Metadata Extraction, Performance Analytics & AI SEO Auditing Suite.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
+
