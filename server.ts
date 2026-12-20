@@ -1,8 +1,17 @@
 import express from "express";
 import path from "path";
+import fs from "fs";
 import dotenv from "dotenv";
 // (vite is loaded dynamically only in non-production mode)
 import { GoogleGenAI, Type } from "@google/genai";
+import {
+  fetchNoApiChannelVideos,
+  fetchNoApiTrending,
+  fetchNoApiVideoItem,
+  resolveNoApiChannelItem,
+  searchNoApiYouTube
+} from "./noApiYouTube";
+import { EMBEDDED_UI } from "./embeddedUi";
 
 dotenv.config();
 
@@ -13,6 +22,7 @@ app.use(express.json({ limit: "5mb" }));
 
 // YouTube API Key from env or user default
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || "YOUR_YOUTUBE_API";
+const HAS_YT_API_KEY = Boolean(YOUTUBE_API_KEY && YOUTUBE_API_KEY !== "YOUR_YOUTUBE_API");
 
 // Category Fallback Map
 const CATEGORY_MAP: Record<string, string> = {
@@ -612,21 +622,38 @@ app.post("/api/extract", async (req, res) => {
       "localizations"
     ].join(",");
 
-    const videoApiUrl = `https://youtube.googleapis.com/youtube/v3/videos?id=${videoId}&part=${parts}&key=${YOUTUBE_API_KEY}`;
-    const videoResponse = await fetch(videoApiUrl);
-    const videoJson = await videoResponse.json();
+    let videoJson: any;
+    if (!HAS_YT_API_KEY) {
+      const noApiItem = await fetchNoApiVideoItem(videoId, true);
+      if (!noApiItem) {
+        return res.status(404).json({
+          error: "Video not found, private, or deleted.",
+          videoId,
+          debugInfo: {
+            httpStatus: 404,
+            responseTimeMs: Date.now() - startTime,
+            endpointUsed: "innertube/player"
+          }
+        });
+      }
+      videoJson = { kind: "youtube#videoListResponse", items: [noApiItem] };
+    } else {
+      const videoApiUrl = `https://youtube.googleapis.com/youtube/v3/videos?id=${videoId}&part=${parts}&key=${YOUTUBE_API_KEY}`;
+      const videoResponse = await fetch(videoApiUrl);
+      videoJson = await videoResponse.json();
 
-    if (!videoResponse.ok) {
-      const errMsg = videoJson.error?.message || "YouTube API request failed";
-      return res.status(videoResponse.status).json({
-        error: errMsg,
-        apiError: videoJson.error,
-        debugInfo: {
-          httpStatus: videoResponse.status,
-          responseTimeMs: Date.now() - startTime,
-          endpointUsed: "/videos"
-        }
-      });
+      if (!videoResponse.ok) {
+        const errMsg = videoJson.error?.message || "YouTube API request failed";
+        return res.status(videoResponse.status).json({
+          error: errMsg,
+          apiError: videoJson.error,
+          debugInfo: {
+            httpStatus: videoResponse.status,
+            responseTimeMs: Date.now() - startTime,
+            endpointUsed: "/videos"
+          }
+        });
+      }
     }
 
     if (!videoJson.items || videoJson.items.length === 0) {
@@ -656,12 +683,9 @@ app.post("/api/extract", async (req, res) => {
     let channelInfo: any = null;
     if (snippet.channelId) {
       try {
-        const channelUrl = `https://youtube.googleapis.com/youtube/v3/channels?id=${snippet.channelId}&part=snippet,statistics,brandingSettings&key=${YOUTUBE_API_KEY}`;
-        const channelRes = await fetch(channelUrl);
-        if (channelRes.ok) {
-          const channelJson = await channelRes.json();
-          if (channelJson.items && channelJson.items.length > 0) {
-            const chItem = channelJson.items[0];
+        if (!HAS_YT_API_KEY) {
+          const chItem = await resolveNoApiChannelItem(snippet.channelId);
+          if (chItem) {
             const chSnippet = chItem.snippet || {};
             const chStats = chItem.statistics || {};
             channelInfo = {
@@ -680,6 +704,32 @@ app.post("/api/extract", async (req, res) => {
               tags: parseKeywords(chItem.brandingSettings?.channel?.keywords)
             };
           }
+        } else {
+          const channelUrl = `https://youtube.googleapis.com/youtube/v3/channels?id=${snippet.channelId}&part=snippet,statistics,brandingSettings&key=${YOUTUBE_API_KEY}`;
+          const channelRes = await fetch(channelUrl);
+          if (channelRes.ok) {
+            const channelJson = await channelRes.json();
+            if (channelJson.items && channelJson.items.length > 0) {
+              const chItem = channelJson.items[0];
+              const chSnippet = chItem.snippet || {};
+              const chStats = chItem.statistics || {};
+              channelInfo = {
+                id: chItem.id,
+                title: chSnippet.title || snippet.channelTitle,
+                description: chSnippet.description || "Not available",
+                customUrl: chSnippet.customUrl || "Not available",
+                publishedAt: chSnippet.publishedAt || "Not available",
+                thumbnails: chSnippet.thumbnails || {},
+                subscriberCount: chStats.subscriberCount || "Hidden / Not available",
+                subscriberCountNum: chStats.subscriberCount ? parseInt(chStats.subscriberCount, 10) : undefined,
+                videoCount: chStats.videoCount || "Not available",
+                viewCount: chStats.viewCount || "Not available",
+                country: chSnippet.country || "Not available",
+                brandingSettings: chItem.brandingSettings || {},
+                tags: parseKeywords(chItem.brandingSettings?.channel?.keywords)
+              };
+            }
+          }
         }
       } catch (err) {
         console.warn("Failed to fetch channel details:", err);
@@ -694,54 +744,56 @@ app.post("/api/extract", async (req, res) => {
       nextPageToken: undefined
     };
 
-    try {
-      const commentsUrl = `https://youtube.googleapis.com/youtube/v3/commentThreads?videoId=${videoId}&part=snippet,replies&maxResults=25&order=relevance&key=${YOUTUBE_API_KEY}`;
-      const commentsRes = await fetch(commentsUrl);
-      const commentsJson = await commentsRes.json();
+    if (HAS_YT_API_KEY) {
+      try {
+        const commentsUrl = `https://youtube.googleapis.com/youtube/v3/commentThreads?videoId=${videoId}&part=snippet,replies&maxResults=25&order=relevance&key=${YOUTUBE_API_KEY}`;
+        const commentsRes = await fetch(commentsUrl);
+        const commentsJson = await commentsRes.json();
 
-      if (commentsRes.ok && commentsJson.items) {
-        commentsData.items = commentsJson.items.map((ct: any) => {
-          const top = ct.snippet?.topLevelComment?.snippet || {};
-          const replies = (ct.replies?.comments || []).map((r: any) => ({
-            id: r.id,
-            authorDisplayName: r.snippet?.authorDisplayName || "Anonymous",
-            authorProfileImageUrl: r.snippet?.authorProfileImageUrl,
-            authorChannelUrl: r.snippet?.authorChannelUrl,
-            authorChannelId: r.snippet?.authorChannelId?.value,
-            textDisplay: r.snippet?.textDisplay || "",
-            likeCount: r.snippet?.likeCount || 0,
-            publishedAt: r.snippet?.publishedAt || ""
-          }));
+        if (commentsRes.ok && commentsJson.items) {
+          commentsData.items = commentsJson.items.map((ct: any) => {
+            const top = ct.snippet?.topLevelComment?.snippet || {};
+            const replies = (ct.replies?.comments || []).map((r: any) => ({
+              id: r.id,
+              authorDisplayName: r.snippet?.authorDisplayName || "Anonymous",
+              authorProfileImageUrl: r.snippet?.authorProfileImageUrl,
+              authorChannelUrl: r.snippet?.authorChannelUrl,
+              authorChannelId: r.snippet?.authorChannelId?.value,
+              textDisplay: r.snippet?.textDisplay || "",
+              likeCount: r.snippet?.likeCount || 0,
+              publishedAt: r.snippet?.publishedAt || ""
+            }));
 
-          return {
-            id: ct.id,
-            authorDisplayName: top.authorDisplayName || "Anonymous",
-            authorProfileImageUrl: top.authorProfileImageUrl,
-            authorChannelUrl: top.authorChannelUrl,
-            authorChannelId: top.authorChannelId?.value,
-            textDisplay: top.textDisplay || "",
-            textOriginal: top.textOriginal || "",
-            likeCount: top.likeCount || 0,
-            publishedAt: top.publishedAt || "",
-            updatedAt: top.updatedAt,
-            totalReplyCount: ct.snippet?.totalReplyCount || 0,
-            viewerRating: top.viewerRating,
-            replies
-          };
-        });
-        commentsData.nextPageToken = commentsJson.nextPageToken;
-      } else if (commentsJson.error?.errors?.[0]?.reason === "commentsDisabled") {
-        commentsData.disabled = true;
-        commentsData.disabledMessage = "Comments are disabled or unavailable for this video.";
+            return {
+              id: ct.id,
+              authorDisplayName: top.authorDisplayName || "Anonymous",
+              authorProfileImageUrl: top.authorProfileImageUrl,
+              authorChannelUrl: top.authorChannelUrl,
+              authorChannelId: top.authorChannelId?.value,
+              textDisplay: top.textDisplay || "",
+              textOriginal: top.textOriginal || "",
+              likeCount: top.likeCount || 0,
+              publishedAt: top.publishedAt || "",
+              updatedAt: top.updatedAt,
+              totalReplyCount: ct.snippet?.totalReplyCount || 0,
+              viewerRating: top.viewerRating,
+              replies
+            };
+          });
+          commentsData.nextPageToken = commentsJson.nextPageToken;
+        } else if (commentsJson.error?.errors?.[0]?.reason === "commentsDisabled") {
+          commentsData.disabled = true;
+          commentsData.disabledMessage = "Comments are disabled or unavailable for this video.";
+        }
+      } catch (err) {
+        console.warn("Failed to fetch comments sample:", err);
       }
-    } catch (err) {
-      console.warn("Failed to fetch comments sample:", err);
     }
 
     // 4. Resolve Category Name
     const categoryId = snippet.categoryId || "";
-    let categoryName = CATEGORY_MAP[categoryId] || "Unknown Category";
-    if (categoryId && !CATEGORY_MAP[categoryId]) {
+    let categoryName = item._extra?.categoryName || CATEGORY_MAP[categoryId] || "Entertainment";
+    if (HAS_YT_API_KEY && categoryId && !CATEGORY_MAP[categoryId]) {
       try {
         const catUrl = `https://youtube.googleapis.com/youtube/v3/videoCategories?id=${categoryId}&part=snippet&key=${YOUTUBE_API_KEY}`;
         const catRes = await fetch(catUrl);
@@ -1077,6 +1129,10 @@ app.post("/api/comments", async (req, res) => {
 async function resolveYouTubeChannel(identifier: { type: "handle" | "id" | "username" | "search"; value: string } | string) {
   let type = typeof identifier === "string" ? "search" : identifier.type;
   let val = typeof identifier === "string" ? identifier.trim() : identifier.value.trim();
+
+  if (!HAS_YT_API_KEY) {
+    return resolveNoApiChannelItem(val);
+  }
 
   if (val.startsWith("@")) {
     type = "handle";
@@ -1501,6 +1557,11 @@ async function extractFullChannelData(input: string, pageToken?: string) {
 
   const uploadsPlaylistId = channelItem.contentDetails?.relatedPlaylists?.uploads || "UU" + channelItem.id.slice(2);
 
+  if (!HAS_YT_API_KEY) {
+    const { videoDetailsList, nextPageToken: nextTok } = await fetchNoApiChannelVideos(channelItem.id, pageToken);
+    return computeChannelAnalytics(channelItem, videoDetailsList, uploadsPlaylistId, nextTok);
+  }
+
   // Fetch initial batch of uploaded playlist items (up to 50 items)
   let playlistUrl = `https://youtube.googleapis.com/youtube/v3/playlistItems?playlistId=${uploadsPlaylistId}&part=snippet,contentDetails&maxResults=50&key=${YOUTUBE_API_KEY}`;
   if (pageToken) {
@@ -1606,6 +1667,40 @@ app.post("/api/channel/more-videos", async (req, res) => {
     }
 
     const targetPlaylistId = uploadsPlaylistId || "UU" + channelId.slice(2);
+
+    if (!HAS_YT_API_KEY) {
+      const chItem = (await resolveNoApiChannelItem(channelId)) || { id: channelId, snippet: {}, statistics: {} };
+      const { videoDetailsList: newVideoDetails, nextPageToken: nextTok } = await fetchNoApiChannelVideos(channelId, pageToken);
+      const allRawVideos = [
+        ...existingVideos.map((ev: any) => ({
+          id: ev.id,
+          snippet: {
+            title: ev.title,
+            description: ev.description,
+            publishedAt: ev.publishedAt,
+            thumbnails: { medium: { url: ev.thumbnailUrl } }
+          },
+          contentDetails: { duration: ev.durationRaw },
+          statistics: {
+            viewCount: ev.viewCountNum,
+            likeCount: ev.likeCountNum,
+            commentCount: ev.commentCountNum
+          }
+        })),
+        ...newVideoDetails
+      ];
+      const recomputed = computeChannelAnalytics(chItem, allRawVideos, targetPlaylistId, nextTok);
+      return res.json({
+        success: true,
+        newVideosCount: newVideoDetails.length,
+        totalLoaded: recomputed.loadedVideosCount,
+        videos: recomputed.videos,
+        nextPageToken: nextTok,
+        schedule: recomputed.schedule,
+        gapAnalysis: recomputed.gapAnalysis,
+        durationAnalysis: recomputed.durationAnalysis
+      });
+    }
     const playlistUrl = `https://youtube.googleapis.com/youtube/v3/playlistItems?playlistId=${targetPlaylistId}&part=snippet,contentDetails&maxResults=50&pageToken=${encodeURIComponent(pageToken)}&key=${YOUTUBE_API_KEY}`;
     
     const plRes = await fetch(playlistUrl);
@@ -1672,8 +1767,12 @@ app.post("/api/channel/more-videos", async (req, res) => {
 
 // API: Popular/Sample Videos for quick testing
 app.get("/api/trending", async (req, res) => {
-  const regionCode = req.query.regionCode || "IN";
+  const regionCode = String(req.query.regionCode || "IN");
   try {
+    if (!HAS_YT_API_KEY) {
+      const items = await fetchNoApiTrending(regionCode, 12);
+      return res.json({ items, source: "innertube-no-api" });
+    }
     const url = `https://youtube.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&chart=mostPopular&regionCode=${regionCode}&maxResults=12&key=${YOUTUBE_API_KEY}`;
     const resp = await fetch(url);
     const data = await resp.json();
@@ -1945,6 +2044,60 @@ async function cachedYouTubeGet(
     });
   }
 
+  if (!HAS_YT_API_KEY) {
+    if (resourcePath === "videoCategories") {
+      const items = Object.entries(CATEGORY_MAP).map(([id, title]) => ({ id, title, assignable: true }));
+      return res.json({ items, meta: { cached: false, source: "local-map" } });
+    }
+    if (resourcePath === "i18nRegions") {
+      const items = [
+        { code: "IN", name: "India" }, { code: "US", name: "United States" },
+        { code: "GB", name: "United Kingdom" }, { code: "CA", name: "Canada" },
+        { code: "AU", name: "Australia" }, { code: "DE", name: "Germany" },
+        { code: "FR", name: "France" }, { code: "JP", name: "Japan" },
+        { code: "KR", name: "South Korea" }, { code: "BR", name: "Brazil" },
+        { code: "SG", name: "Singapore" }, { code: "AE", name: "United Arab Emirates" }
+      ];
+      return res.json({ items, meta: { cached: false, source: "local-map" } });
+    }
+    if (resourcePath === "i18nLanguages") {
+      const items = [
+        { code: "en", name: "English" }, { code: "hi", name: "Hindi" },
+        { code: "es", name: "Spanish" }, { code: "fr", name: "French" },
+        { code: "de", name: "German" }, { code: "ja", name: "Japanese" },
+        { code: "ko", name: "Korean" }, { code: "pt", name: "Portuguese" },
+        { code: "ar", name: "Arabic" }, { code: "ta", name: "Tamil" },
+        { code: "te", name: "Telugu" }, { code: "bn", name: "Bengali" }
+      ];
+      return res.json({ items, meta: { cached: false, source: "local-map" } });
+    }
+    if (resourcePath === "channels") {
+      const target = params.forHandle || params.id || params.forUsername || "";
+      return resolveNoApiChannelItem(target)
+        .then((ch) => res.json({ items: ch ? [ch] : [], meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "captions" && params.videoId) {
+      return fetchNoApiVideoItem(params.videoId, false)
+        .then((v) => {
+          const tracks = (v?._extra?.captionTracks || []).map((t: any, i: number) => ({
+            id: t.vssId || String(i),
+            language: t.languageCode || "en",
+            name: t.name?.simpleText || t.name?.runs?.[0]?.text || t.languageCode || "Caption",
+            trackKind: t.kind === "asr" ? "ASR (Auto)" : "standard",
+            isAutoSynced: t.kind === "asr",
+            isDraft: false
+          }));
+          return res.json({ items: tracks, meta: { cached: false, source: "innertube-no-api" } });
+        })
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    return res.json({
+      items: [],
+      meta: { cached: false, source: "innertube-no-api", note: "No items available without YouTube Data API key." }
+    });
+  }
+
   try {
     const payload = await runDeduplicated(cacheKey, async () => {
       const qs = new URLSearchParams({ ...params, key: YOUTUBE_API_KEY });
@@ -2148,6 +2301,11 @@ app.get("/api/yt/videos", (req, res) => {
       return res.status(400).json({ error: "Invalid video id parameter." });
     }
     const parts = "snippet,contentDetails,statistics,status,player,topicDetails,recordingDetails,liveStreamingDetails,localizations";
+    if (!HAS_YT_API_KEY) {
+      return Promise.all(ids.map((vid) => fetchNoApiVideoItem(vid, true).catch(() => null)))
+        .then((list) => res.json({ items: list.filter(Boolean), meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
     return cachedYouTubeGet(
       req,
       res,
@@ -2169,6 +2327,31 @@ app.get("/api/yt/videos", (req, res) => {
   };
   if (videoCategoryId && /^\d{1,3}$/.test(videoCategoryId)) {
     params.videoCategoryId = videoCategoryId;
+  }
+
+  if (!HAS_YT_API_KEY) {
+    return fetchNoApiTrending(regionCode, maxResults)
+      .then((items) =>
+        res.json({
+          items: items.map((v) => ({
+            id: v.id,
+            title: v.title,
+            channelId: v.channelId || "",
+            channelTitle: v.channelTitle,
+            publishedAt: "",
+            categoryId: "24",
+            categoryName: "Trending",
+            thumbnailUrl: v.thumbnailUrl,
+            duration: "",
+            viewCount: Number(String(v.views).replace(/[^\d]/g, "")) || 0,
+            likeCount: 0,
+            commentCount: 0
+          })),
+          totalResults: items.length,
+          meta: { cached: false, source: "innertube-no-api" }
+        })
+      )
+      .catch((err) => res.status(500).json({ error: err.message }));
   }
 
   return cachedYouTubeGet(
@@ -2473,6 +2656,17 @@ app.get("/api/yt/search", (req, res) => {
   }
   if (regionCode && isValidRegionCode(regionCode)) params.regionCode = regionCode;
   if (pageToken) params.pageToken = pageToken;
+
+  if (!HAS_YT_API_KEY) {
+    return searchNoApiYouTube(q || channelId, finalType, finalOrder, maxResults)
+      .then((payload) =>
+        res.json({
+          ...payload,
+          meta: { cached: false, source: "innertube-no-api", cachedAt: new Date().toISOString() }
+        })
+      )
+      .catch((err) => res.status(500).json({ error: err.message || "Search failed" }));
+  }
 
   return cachedYouTubeGet(
     req,
@@ -2817,4 +3011,30 @@ async function startServer() {
   });
 }
 
-startServer();
+// Serve static Vite build on Vercel production too (single project: UI + API)
+if (process.env.VERCEL) {
+  app.get("*", (req, res) => {
+    if (req.path.startsWith("/api/")) {
+      return res.status(404).json({ error: "API route not found" });
+    }
+    const asset = EMBEDDED_UI[req.path];
+    if (asset) {
+      res.setHeader("Content-Type", asset.mime);
+      res.setHeader("Cache-Control", req.path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "public, max-age=0, must-revalidate");
+      return res.send(Buffer.from(asset.content, "base64"));
+    }
+    const indexHtml = EMBEDDED_UI["/index.html"];
+    if (indexHtml) {
+      res.setHeader("Content-Type", indexHtml.mime);
+      res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+      return res.send(Buffer.from(indexHtml.content, "base64"));
+    }
+    return res.status(404).send("UI build not embedded");
+  });
+}
+
+export default app;
+
+if (!process.env.VERCEL) {
+  startServer();
+}

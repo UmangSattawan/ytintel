@@ -1,6 +1,5 @@
 {
-  "rewrites": [
-    { "source": "/api/(.*)", "destination": "https://ytintel-api.vercel.app/api/$1" },
-    { "source": "/(.*)", "destination": "/index.html" }
-  ]
+  "version": 2,
+  "buildCommand": "pnpm exec vite build && node scripts/embed-ui.mjs && pnpm exec esbuild server.ts --bundle --platform=node --format=cjs --packages=external --outfile=dist/server.cjs",
+  "outputDirectory": "dist"
 }
