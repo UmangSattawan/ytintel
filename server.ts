@@ -26,6 +26,14 @@ const PORT = Number(process.env.PORT) || 3000;
 
 app.use(express.json({ limit: "5mb" }));
 
+// Disable HTTP caching for all API routes so data is always live from YouTube servers
+app.use("/api", (_req, res, next) => {
+  res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, proxy-revalidate");
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+});
+
 // YouTube API Key from env or user default
 const YOUTUBE_API_KEY = process.env.YOUTUBE_API_KEY || "YOUR_YOUTUBE_API";
 const HAS_YT_API_KEY = Boolean(YOUTUBE_API_KEY && YOUTUBE_API_KEY !== "YOUR_YOUTUBE_API");
@@ -79,29 +87,16 @@ const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes for videos, channels, playlis
 const STATIC_CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours for categories, languages, regions
 const MAX_CACHE_ENTRIES = 350;
 
-function getCacheEntry(key: string): CacheEntry | null {
-  const cached = cache.get(key);
-  if (cached && cached.expiry > Date.now()) {
-    return cached;
-  }
-  if (cached) cache.delete(key);
+function getCacheEntry(_key: string): CacheEntry | null {
   return null;
 }
 
-function getFromCache(key: string) {
-  return getCacheEntry(key)?.data ?? null;
+function getFromCache(_key: string) {
+  return null;
 }
 
-function setInCache(key: string, data: any, ttlMs: number = CACHE_TTL_MS) {
-  if (cache.size >= MAX_CACHE_ENTRIES) {
-    const oldestKey = cache.keys().next().value;
-    if (oldestKey) cache.delete(oldestKey);
-  }
-  cache.set(key, {
-    data,
-    expiry: Date.now() + ttlMs,
-    cachedAt: new Date().toISOString()
-  });
+function setInCache(_key: string, _data: any, _ttlMs: number = CACHE_TTL_MS) {
+  // No-op: caching disabled — always fetch fresh live data directly from YouTube
 }
 
 async function runDeduplicated<T>(key: string, fn: () => Promise<T>): Promise<T> {
@@ -121,20 +116,7 @@ const rateLimitMap = new Map<string, number[]>();
 const RATE_LIMIT_WINDOW_MS = 15 * 1000; // 15 seconds window
 const MAX_REQUESTS_PER_WINDOW = 8; // max 8 fresh upstream YouTube API calls per 15s per IP
 
-function checkRateLimit(ip: string): { allowed: boolean; retryAfter: number } {
-  const now = Date.now();
-  const timestamps = rateLimitMap.get(ip) || [];
-  const validTimestamps = timestamps.filter((t) => now - t < RATE_LIMIT_WINDOW_MS);
-
-  if (validTimestamps.length >= MAX_REQUESTS_PER_WINDOW) {
-    const oldest = validTimestamps[0];
-    const retryAfter = Math.ceil((oldest + RATE_LIMIT_WINDOW_MS - now) / 1000);
-    rateLimitMap.set(ip, validTimestamps);
-    return { allowed: false, retryAfter: Math.max(1, retryAfter) };
-  }
-
-  validTimestamps.push(now);
-  rateLimitMap.set(ip, validTimestamps);
+function checkRateLimit(_ip: string): { allowed: boolean; retryAfter: number } {
   return { allowed: true, retryAfter: 0 };
 }
 

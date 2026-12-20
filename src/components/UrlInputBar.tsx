@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Search, ArrowRight, Loader2, X, ClipboardPaste } from "lucide-react";
+import { motion } from "motion/react";
+import { Search, ArrowRight, Loader2, X, ClipboardPaste, Radio } from "lucide-react";
 
 interface UrlInputBarProps {
   onExtract: (url: string) => void;
@@ -12,6 +13,7 @@ interface UrlInputBarProps {
 const QUICK_EXAMPLES = [
   { id: "@MrBeast", label: "@MrBeast" },
   { id: "@CarryMinati", label: "@CarryMinati" },
+  { id: "tg2MwT5FPdY", label: "CarryMinati Video" },
   { id: "dQw4w9WgXcQ", label: "Sample Video" },
 ];
 
@@ -60,75 +62,81 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
   return (
     <div className="w-full space-y-4">
       {!compact && (
-        <div className="space-y-2.5 max-w-2xl">
-          <p className="font-mono text-xs text-[#62605B] dark:text-[#9A9891] tracking-wide">
-            Key-Free YouTube InnerTube · No API Key
-          </p>
+        <div className="space-y-3 max-w-2xl">
+          <div className="inline-flex items-center gap-2 rounded-full bg-[var(--accent-container)] px-3 py-1 text-xs font-semibold text-[var(--accent)]">
+            <Radio className="size-3.5" />
+            <span>100% Live · Zero API Key · Zero Cache</span>
+          </div>
           <h1
-            className="font-display text-3xl sm:text-[42px] font-medium leading-[1.12] tracking-tight text-[#141413] dark:text-[#F4F3EF]"
+            className="font-display text-3xl sm:text-[44px] font-semibold leading-[1.1] text-[var(--ink)]"
             style={{ textWrap: "balance" }}
           >
             Inspect any channel or video in one clean dossier.
           </h1>
-          <p className="text-sm sm:text-[15px] text-[#62605B] dark:text-[#9A9891] leading-relaxed">
-            Paste a channel handle, channel URL, or video link to read upload schedules in IST, consecutive gap timelines, durations, captions, playlists, and tags.
+          <p className="text-sm sm:text-[15px] text-[var(--muted)] leading-relaxed text-pretty">
+            Paste a channel handle, channel URL, or video link to read live upload schedules in IST, gap timelines, comments, playlists, captions, and SEO audits.
           </p>
         </div>
       )}
 
+      {/* Material 3 Rounded Search Bar */}
       <form onSubmit={handleSubmit} className="w-full">
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-1.5 rounded-xl bg-white dark:bg-[#131316] border border-[#E6E4DD] dark:border-[#232328] focus-within:border-[#141413] dark:focus-within:border-[#F4F3EF] transition-colors">
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 p-2 rounded-[28px] bg-[var(--surface)] border border-[var(--hairline)] shadow-sm focus-within:border-[var(--accent)] transition-colors">
           <div className="flex flex-1 items-center min-w-0 px-2.5">
-            <Search className="w-4 h-4 text-[#62605B] dark:text-[#9A9891] shrink-0 mr-2.5" />
+            <Search className="size-5 text-[var(--muted)] shrink-0 mr-3" />
             <input
               id="youtube-url-input"
               type="text"
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Paste YouTube channel (@handle, URL, UC...) or video link"
-              className="w-full bg-transparent py-2.5 text-sm sm:text-[15px] text-[#141413] dark:text-[#F4F3EF] placeholder-[#8A8881] dark:placeholder-[#6B6964] focus:outline-none min-w-0"
+              placeholder="Paste @handle, channel URL, or video link"
+              className="w-full bg-transparent py-2.5 text-sm sm:text-[15px] text-[var(--ink)] placeholder-[var(--muted)]/70 focus:outline-none min-w-0"
               disabled={isLoading}
               autoComplete="off"
               spellCheck="false"
             />
 
             {isChannelHint && (
-              <span className="hidden sm:inline-block font-mono text-[11px] text-[#62605B] dark:text-[#9A9891] shrink-0 mr-2">
+              <span className="hidden sm:inline-block rounded-full bg-[var(--surface-container-low)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--muted)] shrink-0 mr-2">
                 Channel
               </span>
             )}
 
             {inputValue && (
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.9 }}
                 onClick={() => setInputValue("")}
-                className="p-2 text-[#62605B] hover:text-[#141413] dark:text-[#9A9891] dark:hover:text-[#F4F3EF] transition-colors shrink-0 cursor-pointer"
+                className="inline-flex size-8 items-center justify-center rounded-full text-[var(--muted)] hover:bg-[var(--surface-container-low)] hover:text-[var(--ink)] transition-colors shrink-0 cursor-pointer"
                 aria-label="Clear input"
               >
-                <X className="w-4 h-4" />
-              </button>
+                <X className="size-4" />
+              </motion.button>
             )}
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.94 }}
               onClick={handlePaste}
-              className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF] transition-colors shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium text-[var(--muted)] hover:bg-[var(--surface-container-low)] hover:text-[var(--ink)] transition-colors shrink-0 cursor-pointer"
               title="Paste from clipboard"
+              aria-label="Paste from clipboard"
             >
-              <ClipboardPaste className="w-3.5 h-3.5" />
-              <span>Paste</span>
-            </button>
+              <ClipboardPaste className="size-4" />
+              <span className="hidden sm:inline">Paste</span>
+            </motion.button>
           </div>
 
-          <button
+          <motion.button
             id="extract-video-btn"
             type="submit"
+            whileTap={{ scale: 0.98 }}
             disabled={isLoading || !trimmed || cooldownSeconds > 0}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] bg-[#141413] hover:bg-[#2A2A28] dark:bg-[#F4F3EF] dark:hover:bg-[#E2E0D8] text-white dark:text-[#141413] disabled:opacity-45 font-semibold text-sm rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+            className="inline-flex items-center justify-center gap-2 px-6 py-3 min-h-[46px] bg-[var(--ink)] hover:opacity-90 text-[var(--canvas)] disabled:opacity-40 font-semibold text-sm rounded-full transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
           >
             {isLoading ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="size-4 animate-spin" />
                 <span>Loading</span>
               </>
             ) : cooldownSeconds > 0 ? (
@@ -136,40 +144,37 @@ export const UrlInputBar: React.FC<UrlInputBarProps> = ({
             ) : (
               <>
                 <span>Analyze</span>
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="size-4" />
               </>
             )}
-          </button>
+          </motion.button>
         </div>
       </form>
 
       {error && (
         <div
           role="alert"
-          className="px-4 py-3 rounded-lg border border-[#D92D20]/30 bg-[#FEF3F2] dark:bg-[#2A1215] text-[#B42318] dark:text-[#FCA5A5] text-xs sm:text-sm leading-relaxed animate-fadeIn"
+          className="px-4 py-3 rounded-2xl border border-[#D92D20]/30 bg-[#FEF3F2] dark:bg-[#2A1215] text-[#B42318] dark:text-[#FCA5A5] text-xs sm:text-sm leading-relaxed animate-fadeIn"
         >
-          <span className="font-semibold">Request paused: </span>
+          <span className="font-semibold">Error: </span>
           <span>{error}</span>
         </div>
       )}
 
-      {/* Unboxed editorial sample links */}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#62605B] dark:text-[#9A9891]">
-        <span>Examples:</span>
-        {QUICK_EXAMPLES.map((s, idx) => (
-          <React.Fragment key={s.id}>
-            <button
-              type="button"
-              onClick={() => handleSampleClick(s.id)}
-              disabled={isLoading}
-              className="font-mono text-[#141413] dark:text-[#F4F3EF] underline decoration-[#E6E4DD] dark:decoration-[#2E2E35] underline-offset-4 hover:decoration-[#D92D20] dark:hover:decoration-[#EF4444] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
-            >
-              {s.label}
-            </button>
-            {idx < QUICK_EXAMPLES.length - 1 && (
-              <span aria-hidden="true" className="text-[#C7C4BC] dark:text-[#3A3A42]">·</span>
-            )}
-          </React.Fragment>
+      {/* Material 3 Tonal Assist Chips */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-[var(--muted)] mr-0.5">Try:</span>
+        {QUICK_EXAMPLES.map((s) => (
+          <motion.button
+            key={s.id}
+            type="button"
+            whileTap={{ scale: 0.96 }}
+            onClick={() => handleSampleClick(s.id)}
+            disabled={isLoading}
+            className="inline-flex items-center rounded-full bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] border border-[var(--hairline)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] transition-colors cursor-pointer disabled:opacity-40 whitespace-nowrap"
+          >
+            {s.label}
+          </motion.button>
         ))}
       </div>
     </div>

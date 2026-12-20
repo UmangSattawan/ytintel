@@ -1,5 +1,17 @@
 import React, { useState } from "react";
-import { Sun, Moon, Copy, Check, X, Code2 } from "lucide-react";
+import { motion, AnimatePresence } from "motion/react";
+import {
+  Sun,
+  Moon,
+  Copy,
+  Check,
+  X,
+  Code2,
+  Compass,
+  Search,
+  Layers,
+  Play,
+} from "lucide-react";
 
 export type AppSection = "dossier" | "search" | "endpoints";
 
@@ -21,7 +33,10 @@ export const Header: React.FC<HeaderProps> = ({
   const [showApiModal, setShowApiModal] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  const origin = typeof window !== "undefined" ? window.location.origin : "https://ytintel-api.vercel.app";
+  const origin =
+    typeof window !== "undefined"
+      ? window.location.origin
+      : "https://ytintel-api.vercel.app";
 
   const apiExamples = [
     {
@@ -43,7 +58,28 @@ export const Header: React.FC<HeaderProps> = ({
       label: "Video Full Metadata",
       method: "POST",
       url: `${origin}/api/extract`,
-      cmd: `curl -X POST "${origin}/api/extract" -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=dQw4w9WgXcQ"}'`,
+      cmd: `curl -X POST "${origin}/api/extract" -H "Content-Type: application/json" -d '{"url":"https://www.youtube.com/watch?v=tg2MwT5FPdY"}'`,
+    },
+    {
+      id: "comments",
+      label: "Live Video Comments",
+      method: "POST",
+      url: `${origin}/api/comments`,
+      cmd: `curl -X POST "${origin}/api/comments" -H "Content-Type: application/json" -d '{"videoId":"tg2MwT5FPdY"}'`,
+    },
+    {
+      id: "analyze",
+      label: "Creator SEO & Hook Analysis",
+      method: "POST",
+      url: `${origin}/api/analyze-video`,
+      cmd: `curl -X POST "${origin}/api/analyze-video" -H "Content-Type: application/json" -d '{"title":"My Video Title","description":"...","tags":["tech"],"views":10000,"likes":500}'`,
+    },
+    {
+      id: "playlists",
+      label: "Channel Playlists",
+      method: "GET",
+      url: `${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg`,
+      cmd: `curl "${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg"`,
     },
     {
       id: "trending",
@@ -66,27 +102,6 @@ export const Header: React.FC<HeaderProps> = ({
       url: `${origin}/api/yt/captions?videoId=dQw4w9WgXcQ`,
       cmd: `curl "${origin}/api/yt/captions?videoId=dQw4w9WgXcQ"`,
     },
-    {
-      id: "comments",
-      label: "Video Comments",
-      method: "POST",
-      url: `${origin}/api/comments`,
-      cmd: `curl -X POST "${origin}/api/comments" -H "Content-Type: application/json" -d '{"videoId":"tg2MwT5FPdY"}'`,
-    },
-    {
-      id: "playlists",
-      label: "Channel Playlists",
-      method: "GET",
-      url: `${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg`,
-      cmd: `curl "${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg"`,
-    },
-    {
-      id: "analyze",
-      label: "Creator SEO & Hook Analysis",
-      method: "POST",
-      url: `${origin}/api/analyze-video`,
-      cmd: `curl -X POST "${origin}/api/analyze-video" -H "Content-Type: application/json" -d '{"title":"My Video Title","description":"...","tags":["tech"],"views":10000,"likes":500}'`,
-    },
   ];
 
   const handleCopy = async (id: string, text: string) => {
@@ -104,168 +119,271 @@ export const Header: React.FC<HeaderProps> = ({
     setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1600);
   };
 
-  const navItems: Array<{ id: AppSection; label: string }> = [
-    { id: "dossier", label: "Dossier" },
-    { id: "search", label: "Search" },
-    { id: "endpoints", label: "API Directory" },
+  const navItems: Array<{
+    id: AppSection;
+    label: string;
+    icon: React.FC<{ className?: string }>;
+  }> = [
+    { id: "dossier", label: "Dossier", icon: Compass },
+    { id: "search", label: "Search", icon: Search },
+    { id: "endpoints", label: "API", icon: Layers },
   ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 w-full border-b border-[#E6E4DD] dark:border-[#232328] bg-[#FAF9F6]/92 dark:bg-[#0B0B0C]/92 backdrop-blur-md shrink-0 select-none">
-        <div className="mx-auto flex h-14 max-w-5xl items-center justify-between gap-2 sm:gap-6 px-3 sm:px-6">
-          {/* Zone 1: Single-line Display Wordmark */}
-          <button
+      {/* Material 3 Top App Bar */}
+      <header className="sticky top-0 z-40 w-full border-b border-[var(--hairline)] bg-[var(--canvas)]/95 backdrop-blur-md shrink-0 select-none">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 sm:px-6">
+          {/* App Brand Mark */}
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.98 }}
             onClick={onResetHome}
-            className="font-display text-lg sm:text-[22px] font-semibold tracking-tight text-[#141413] dark:text-[#F4F3EF] whitespace-nowrap shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+            className="inline-flex items-center gap-2.5 whitespace-nowrap shrink-0 cursor-pointer"
           >
-            YTIntel
-          </button>
+            <span className="inline-flex size-8 items-center justify-center rounded-xl bg-[var(--accent)] text-white shadow-sm">
+              <Play className="size-4 fill-current ml-0.5" />
+            </span>
+            <span className="font-display text-xl font-semibold text-[var(--ink)]">
+              YTIntel
+            </span>
+          </motion.button>
 
-          {/* Zone 2: Minimal Single-line Navigation */}
+          {/* Desktop Material 3 Segmented Pill Nav */}
           <nav
             aria-label="Primary"
-            className="flex items-center gap-3 sm:gap-7 text-xs sm:text-sm font-medium overflow-x-auto no-scrollbar"
+            className="hidden md:flex items-center gap-1 rounded-full bg-[var(--surface-container-low)] p-1 border border-[var(--hairline)]"
           >
             {navItems.map((item) => {
+              const Icon = item.icon;
               const isActive = activeSection === item.id;
               return (
-                <button
+                <motion.button
                   key={item.id}
                   type="button"
+                  whileTap={{ scale: 0.98 }}
                   onClick={() => onSelectSection(item.id)}
-                  className={`relative py-4 whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  className={`relative inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-medium whitespace-nowrap cursor-pointer transition-colors ${
                     isActive
-                      ? "text-[#141413] dark:text-[#F4F3EF] font-semibold"
-                      : "text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF]"
+                      ? "text-[var(--ink)]"
+                      : "text-[var(--muted)] hover:text-[var(--ink)]"
                   }`}
                 >
-                  {item.label}
                   {isActive && (
-                    <span className="absolute inset-x-0 bottom-0 h-[2px] bg-[#D92D20] dark:bg-[#EF4444]" />
+                    <motion.span
+                      layoutId="m3-desktop-nav-pill"
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      className="absolute inset-0 rounded-full bg-[var(--surface)] shadow-sm border border-[var(--hairline)]"
+                    />
                   )}
-                </button>
+                  <Icon
+                    className={`relative z-10 size-4 ${
+                      isActive ? "text-[var(--accent)]" : ""
+                    }`}
+                  />
+                  <span className="relative z-10">
+                    {item.id === "endpoints" ? "API Directory" : item.label}
+                  </span>
+                </motion.button>
               );
             })}
           </nav>
 
-          {/* Zone 3: Quick Copy API + Theme Action */}
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
+          {/* Trailing Actions: Quick API Copy Pill + Theme Toggle */}
+          <div className="flex items-center gap-2 shrink-0">
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.97 }}
               onClick={() => setShowApiModal(true)}
               aria-label="Copy API endpoints"
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E6E4DD] dark:border-[#232328] bg-white dark:bg-[#131316] px-2.5 sm:px-3 text-xs font-medium text-[#141413] dark:text-[#F4F3EF] hover:border-[#141413]/30 dark:hover:border-[#F4F3EF]/30 transition-colors cursor-pointer"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--accent-container)] px-3.5 text-xs font-semibold text-[var(--accent)] hover:opacity-90 transition-opacity cursor-pointer"
             >
-              <Code2 className="w-3.5 h-3.5 text-[#D92D20] dark:text-[#EF4444]" />
-              <span>API</span>
-            </button>
-            <button
+              <Code2 className="size-4" />
+              <span>Copy API</span>
+            </motion.button>
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.95 }}
               onClick={onToggleTheme}
               aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#E6E4DD] dark:border-[#232328] bg-white dark:bg-[#131316] text-[#141413] dark:text-[#F4F3EF] hover:border-[#141413]/30 dark:hover:border-[#F4F3EF]/30 transition-colors cursor-pointer"
+              className="inline-flex size-10 items-center justify-center rounded-full bg-[var(--surface-container-low)] border border-[var(--hairline)] text-[var(--ink)] hover:bg-[var(--surface-container)] transition-colors cursor-pointer"
             >
-              {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-            </button>
+              {isDark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+            </motion.button>
           </div>
         </div>
       </header>
 
-      {/* Quick API Copy Modal */}
-      {showApiModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-          onClick={() => setShowApiModal(false)}
-        >
-          <div
-            className="w-full max-w-xl max-h-[85dvh] overflow-y-auto rounded-xl border border-[#E6E4DD] dark:border-[#232328] bg-[#FAF9F6] dark:bg-[#111114] p-5 shadow-xl space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h2 className="font-display text-lg font-semibold text-[#141413] dark:text-[#F4F3EF]">
-                  No-API Endpoints
-                </h2>
-                <p className="text-xs text-[#62605B] dark:text-[#9A9891] mt-0.5">
-                  Copy any URL or cURL command to extract YouTube data with zero API key.
-                </p>
-              </div>
-              <button
+      {/* Mobile Material 3 Bottom Navigation Bar (Native Android Feel) */}
+      <nav
+        aria-label="Bottom Navigation"
+        className="md:hidden fixed inset-x-0 bottom-0 z-40 border-t border-[var(--hairline)] bg-[var(--surface-container-low)]/95 backdrop-blur-md m3-safe-bottom select-none"
+      >
+        <div className="mx-auto grid max-w-md grid-cols-3 px-2 pt-2">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const isActive = activeSection === item.id;
+            return (
+              <motion.button
+                key={item.id}
                 type="button"
-                onClick={() => setShowApiModal(false)}
-                aria-label="Close API dialog"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[#E6E4DD] dark:border-[#232328] text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF] cursor-pointer"
+                whileTap={{ scale: 0.95 }}
+                onClick={() => onSelectSection(item.id)}
+                className="flex flex-col items-center justify-center gap-1 py-1 cursor-pointer"
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex items-center justify-between gap-2 rounded-lg border border-[#E6E4DD] dark:border-[#232328] bg-white dark:bg-[#17171B] px-3 py-2">
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-wider text-[#62605B] dark:text-[#9A9891]">Base URL</p>
-                <p className="font-mono text-xs text-[#141413] dark:text-[#F4F3EF] truncate">{origin}</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => handleCopy("base", origin)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-md border border-[#E6E4DD] dark:border-[#232328] px-2.5 py-1.5 text-xs font-medium text-[#141413] dark:text-[#F4F3EF] hover:bg-[#F1EFEA] dark:hover:bg-[#232328] cursor-pointer"
-              >
-                {copiedId === "base" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                <span>{copiedId === "base" ? "Copied" : "Copy"}</span>
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {apiExamples.map((ex) => (
-                <div
-                  key={ex.id}
-                  className="rounded-lg border border-[#E6E4DD] dark:border-[#232328] bg-white dark:bg-[#17171B] p-3 space-y-2"
+                <span className="relative flex h-8 w-16 items-center justify-center rounded-full">
+                  {isActive && (
+                    <motion.span
+                      layoutId="m3-bottom-nav-pill"
+                      transition={{ duration: 0.2, ease: "easeOut" }}
+                      className="absolute inset-0 rounded-full bg-[var(--accent-container)]"
+                    />
+                  )}
+                  <Icon
+                    className={`relative z-10 size-5 transition-colors ${
+                      isActive ? "text-[var(--accent)]" : "text-[var(--muted)]"
+                    }`}
+                  />
+                </span>
+                <span
+                  className={`text-[11px] font-medium transition-colors ${
+                    isActive
+                      ? "font-semibold text-[var(--ink)]"
+                      : "text-[var(--muted)]"
+                  }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ${
-                          ex.method === "POST"
-                            ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                            : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
-                        }`}
-                      >
-                        {ex.method}
-                      </span>
-                      <span className="text-xs font-medium text-[#141413] dark:text-[#F4F3EF] truncate">
-                        {ex.label}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`${ex.id}-url`, ex.url)}
-                        className="inline-flex items-center gap-1 rounded border border-[#E6E4DD] dark:border-[#232328] px-2 py-1 text-[11px] text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF] cursor-pointer"
-                      >
-                        {copiedId === `${ex.id}-url` ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                        <span>URL</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopy(`${ex.id}-cmd`, ex.cmd)}
-                        className="inline-flex items-center gap-1 rounded border border-[#E6E4DD] dark:border-[#232328] px-2 py-1 text-[11px] text-[#141413] dark:text-[#F4F3EF] hover:bg-[#F1EFEA] dark:hover:bg-[#232328] cursor-pointer"
-                      >
-                        {copiedId === `${ex.id}-cmd` ? <Check className="w-3 h-3 text-emerald-600" /> : <Copy className="w-3 h-3" />}
-                        <span>cURL</span>
-                      </button>
-                    </div>
-                  </div>
-                  <p className="font-mono text-[11px] text-[#62605B] dark:text-[#9A9891] break-all">
-                    {ex.cmd}
+                  {item.label}
+                </span>
+              </motion.button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Material 3 API Copy Bottom Sheet (Mobile) / Modal Dialog (Desktop) */}
+      <AnimatePresence>
+        {showApiModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/45 p-0 sm:p-4"
+            onClick={() => setShowApiModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 28 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 20 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="w-full max-w-xl max-h-[86dvh] overflow-y-auto rounded-t-[28px] sm:rounded-[28px] border border-[var(--hairline)] bg-[var(--canvas)] p-5 sm:p-6 shadow-xl space-y-4 m3-safe-bottom"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Drag Handle (Mobile) */}
+              <div className="mx-auto mb-1 h-1 w-10 rounded-full bg-[var(--hairline)] sm:hidden" />
+
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-semibold text-[var(--ink)] text-balance">
+                    No-API Endpoints
+                  </h2>
+                  <p className="text-xs text-[var(--muted)] mt-0.5 text-pretty">
+                    100% live YouTube data · Zero cache · Copy any URL or cURL command.
                   </p>
                 </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => setShowApiModal(false)}
+                  aria-label="Close API dialog"
+                  className="inline-flex size-9 items-center justify-center rounded-full bg-[var(--surface-container-low)] border border-[var(--hairline)] text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer shrink-0"
+                >
+                  <X className="size-4" />
+                </motion.button>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 rounded-2xl bg-[var(--surface-container-low)] border border-[var(--hairline)] px-4 py-3">
+                <div className="min-w-0">
+                  <p className="text-[11px] uppercase text-[var(--muted)]">
+                    Base URL
+                  </p>
+                  <p className="font-mono text-xs text-[var(--ink)] truncate">
+                    {origin}
+                  </p>
+                </div>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.96 }}
+                  onClick={() => handleCopy("base", origin)}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[var(--surface)] border border-[var(--hairline)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-container)] cursor-pointer"
+                >
+                  {copiedId === "base" ? (
+                    <Check className="size-3.5 text-emerald-600" />
+                  ) : (
+                    <Copy className="size-3.5" />
+                  )}
+                  <span>{copiedId === "base" ? "Copied" : "Copy"}</span>
+                </motion.button>
+              </div>
+
+              <div className="space-y-2.5">
+                {apiExamples.map((ex) => (
+                  <div
+                    key={ex.id}
+                    className="rounded-2xl bg-[var(--surface)] border border-[var(--hairline)] p-3.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span
+                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ${
+                            ex.method === "POST"
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                              : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                          }`}
+                        >
+                          {ex.method}
+                        </span>
+                        <span className="text-xs font-semibold text-[var(--ink)] truncate">
+                          {ex.label}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`${ex.id}-url`, ex.url)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container-low)] border border-[var(--hairline)] px-2.5 py-1 text-[11px] font-medium text-[var(--muted)] hover:text-[var(--ink)] cursor-pointer"
+                        >
+                          {copiedId === `${ex.id}-url` ? (
+                            <Check className="size-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                          <span>URL</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`${ex.id}-cmd`, ex.cmd)}
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container)] px-2.5 py-1 text-[11px] font-medium text-[var(--ink)] hover:opacity-85 cursor-pointer"
+                        >
+                          {copiedId === `${ex.id}-cmd` ? (
+                            <Check className="size-3 text-emerald-600" />
+                          ) : (
+                            <Copy className="size-3" />
+                          )}
+                          <span>cURL</span>
+                        </button>
+                      </div>
+                    </div>
+                    <p className="font-mono text-[11px] text-[var(--muted)] break-all">
+                      {ex.cmd}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </>
   );
 };

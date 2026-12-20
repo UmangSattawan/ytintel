@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
+import { motion, AnimatePresence, MotionConfig } from "motion/react";
 import { Header, AppSection } from "./components/Header";
 import { UrlInputBar } from "./components/UrlInputBar";
 import { ChannelAnalyticsView } from "./components/ChannelAnalyticsView";
@@ -172,7 +173,7 @@ export default function App() {
       setIsLoadingChannel(true);
     }
     setError(null);
-    setCooldownSeconds(4);
+    setCooldownSeconds(0);
 
     try {
       const response = await fetch("/api/channel/extract", {
@@ -344,7 +345,7 @@ export default function App() {
       setIsLoading(true);
     }
     setError(null);
-    setCooldownSeconds(4);
+    setCooldownSeconds(0);
 
     try {
       const response = await fetch("/api/extract", {
@@ -411,8 +412,9 @@ export default function App() {
   const hasLoadedDossier = Boolean(channelData || videoData);
 
   return (
-    <div className="h-full h-[100dvh] w-full bg-[#FAF9F6] dark:bg-[#0B0B0C] text-[#141413] dark:text-[#F4F3EF] flex flex-col overflow-hidden font-sans selection:bg-[#141413] selection:text-[#FAF9F6] dark:selection:bg-[#F4F3EF] dark:selection:text-[#0B0B0C]">
-      {/* Fixed 3-Zone Editorial Header */}
+    <MotionConfig reducedMotion="user">
+    <div className="h-full h-[100dvh] w-full bg-[var(--canvas)] text-[var(--ink)] flex flex-col overflow-hidden font-sans selection:bg-[#141413] selection:text-[#FAF9F6] dark:selection:bg-[#F4F3EF] dark:selection:text-[#0B0B0C]">
+      {/* Fixed Material 3 App Bar + Mobile Bottom Nav */}
       <Header
         activeSection={activeSection}
         onSelectSection={(sec) => {
@@ -427,12 +429,20 @@ export default function App() {
       {/* Native-Frozen Single Internal Scroll Viewport */}
       <div
         ref={scrollContainerRef}
-        className="flex-1 overflow-y-auto overscroll-none scroll-smooth"
+        className="flex-1 overflow-y-auto overscroll-none"
       >
-        <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-7 sm:pt-10 pb-16 space-y-8">
+        <main className="mx-auto max-w-4xl px-4 sm:px-6 pt-6 sm:pt-10 pb-28 md:pb-16 space-y-7">
+          <AnimatePresence mode="wait">
           {/* DOSSIER SECTION */}
           {activeSection === "dossier" && (
-            <>
+            <motion.div
+              key="section-dossier"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="space-y-7"
+            >
               <section className="space-y-4">
                 <UrlInputBar
                   onExtract={(val) => handleExtract(val)}
@@ -442,42 +452,37 @@ export default function App() {
                   compact={hasLoadedDossier}
                 />
 
-                {/* Unboxed Recent Lookups */}
+                {/* Material 3 Recent Lookup Chips */}
                 {recentExtractions.length > 0 && (
-                  <div className="flex items-center gap-x-3 gap-y-1 flex-wrap text-xs text-[#62605B] dark:text-[#9A9891] pt-1">
-                    <span className="shrink-0">Recent:</span>
-                    {recentExtractions.map((item, idx) => (
-                      <React.Fragment key={item.id}>
-                        <button
-                          type="button"
-                          onClick={() => handleExtract(item.id)}
-                          className="text-[#141413] dark:text-[#F4F3EF] hover:text-[#D92D20] dark:hover:text-[#EF4444] truncate max-w-[180px] transition-colors cursor-pointer"
-                          title={item.title}
-                        >
-                          {item.title}
-                        </button>
-                        {idx < recentExtractions.length - 1 && (
-                          <span aria-hidden="true" className="text-[#C7C4BC] dark:text-[#3A3A42]">
-                            ·
-                          </span>
-                        )}
-                      </React.Fragment>
+                  <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                    <span className="shrink-0 text-xs font-medium text-[var(--muted)]">Recent:</span>
+                    {recentExtractions.map((item) => (
+                      <motion.button
+                        key={item.id}
+                        type="button"
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => handleExtract(item.id)}
+                        className="shrink-0 rounded-full bg-[var(--surface)] border border-[var(--hairline)] px-3 py-1 text-xs font-medium text-[var(--ink)] hover:border-[var(--accent)] truncate max-w-[190px] transition-colors cursor-pointer"
+                        title={item.title}
+                      >
+                        {item.title}
+                      </motion.button>
                     ))}
                   </div>
                 )}
               </section>
 
-              {/* Inline Dossier Switcher when both Channel & Video have been inspected */}
+              {/* Material 3 Segmented Switcher when both Channel & Video have been inspected */}
               {videoData && channelData && (
-                <div className="flex flex-wrap items-center justify-between gap-3 border-y border-[#E6E4DD] dark:border-[#232328] py-2.5">
-                  <div className="flex items-center gap-5 text-sm">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-container-low)] p-1 border border-[var(--hairline)] text-xs sm:text-sm">
                     <button
                       type="button"
                       onClick={() => setViewMode("channel")}
-                      className={`pb-0.5 transition-colors cursor-pointer ${
+                      className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer ${
                         viewMode === "channel"
-                          ? "font-semibold text-[#141413] dark:text-[#F4F3EF] border-b-2 border-[#D92D20] dark:border-[#EF4444]"
-                          : "text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF]"
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm font-semibold"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
                       }`}
                     >
                       Channel · {channelData.channel.title}
@@ -485,10 +490,10 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setViewMode("video")}
-                      className={`pb-0.5 transition-colors cursor-pointer ${
+                      className={`relative rounded-full px-4 py-1.5 font-medium transition-colors cursor-pointer ${
                         viewMode === "video"
-                          ? "font-semibold text-[#141413] dark:text-[#F4F3EF] border-b-2 border-[#D92D20] dark:border-[#EF4444]"
-                          : "text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF]"
+                          ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm font-semibold"
+                          : "text-[var(--muted)] hover:text-[var(--ink)]"
                       }`}
                     >
                       Video Dossier
@@ -496,14 +501,15 @@ export default function App() {
                   </div>
 
                   {viewMode === "channel" && (
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.96 }}
                       onClick={() => setViewMode("video")}
-                      className="inline-flex items-center gap-1.5 text-xs text-[#62605B] dark:text-[#9A9891] hover:text-[#141413] dark:hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-container-low)] px-3.5 py-1.5 text-xs font-medium text-[var(--ink)] hover:bg-[var(--surface-container)] transition-colors cursor-pointer"
                     >
-                      <ArrowLeft className="w-3.5 h-3.5" />
+                      <ArrowLeft className="size-3.5" />
                       <span>Back to video</span>
-                    </button>
+                    </motion.button>
                   )}
                 </div>
               )}
@@ -511,69 +517,77 @@ export default function App() {
               {/* Loading Skeleton */}
               {(isLoading || isLoadingChannel) && <SkeletonLoader />}
 
-              {/* Clean Editorial Empty State — Zero automatic API calls on startup */}
+              {/* Material 3 Tonal Feature Cards */}
               {!isLoading && !isLoadingChannel && !hasLoadedDossier && (
-                <section className="pt-4 space-y-10 animate-fadeIn">
-                  <div className="border-t border-[#E6E4DD] dark:border-[#232328] pt-8 grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="space-y-2">
-                      <p className="font-mono text-xs text-[#62605B] dark:text-[#9A9891]">01</p>
-                      <h2 className="font-display text-lg font-medium text-[#141413] dark:text-[#F4F3EF]">
-                        Upload Schedule in IST
-                      </h2>
-                      <p className="text-sm text-[#62605B] dark:text-[#9A9891] leading-relaxed">
-                        Resolves any channel handle or URL automatically, then computes typical upload time in Indian Standard Time and your local timezone.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="font-mono text-xs text-[#62605B] dark:text-[#9A9891]">02</p>
-                      <h2 className="font-display text-lg font-medium text-[#141413] dark:text-[#F4F3EF]">
-                        Consecutive Gap Graph
-                      </h2>
-                      <p className="text-sm text-[#62605B] dark:text-[#9A9891] leading-relaxed">
-                        Tracks day-by-day upload intervals across the timeline, highlighting regular cadence, sudden breaks, and exact video durations.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <p className="font-mono text-xs text-[#62605B] dark:text-[#9A9891]">03</p>
-                      <h2 className="font-display text-lg font-medium text-[#141413] dark:text-[#F4F3EF]">
-                        Key-Free InnerTube Engine
-                      </h2>
-                      <p className="text-sm text-[#62605B] dark:text-[#9A9891] leading-relaxed">
-                        Extracts live data directly without a YouTube API key, backed by browser and server caching so repeat links open instantly.
-                      </p>
-                    </div>
+                <section className="pt-2 space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    {[
+                      {
+                        num: "01",
+                        title: "Upload Schedule in IST",
+                        desc: "Resolves any @handle or URL automatically, then computes typical upload time in Indian Standard Time.",
+                      },
+                      {
+                        num: "02",
+                        title: "Consecutive Gap Graph",
+                        desc: "Tracks day-by-day upload intervals across the timeline, highlighting cadence, hiatuses, and durations.",
+                      },
+                      {
+                        num: "03",
+                        title: "Live Creator Engine",
+                        desc: "Fetches comments, playlists, captions, and SEO audits live from YouTube — zero API key and zero cache.",
+                      },
+                    ].map((card, i) => (
+                      <motion.div
+                        key={card.num}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.22, delay: Math.min(i, 4) * 0.04, ease: "easeOut" }}
+                        className="rounded-3xl bg-[var(--surface-container-low)] border border-[var(--hairline)] p-5 space-y-2.5"
+                      >
+                        <span className="inline-flex items-center rounded-full bg-[var(--accent-container)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--accent)]">
+                          {card.num}
+                        </span>
+                        <h2 className="font-display text-lg font-semibold text-[var(--ink)] text-balance">
+                          {card.title}
+                        </h2>
+                        <p className="text-sm text-[var(--muted)] leading-relaxed text-pretty">
+                          {card.desc}
+                        </p>
+                      </motion.div>
+                    ))}
                   </div>
 
-                  {/* Subtle Secondary Actions to Search & API Directory */}
-                  <div className="border-t border-[#E6E4DD] dark:border-[#232328] pt-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs sm:text-sm text-[#62605B] dark:text-[#9A9891]">
-                    <p>
-                      14 key-free YouTube &amp; YouTube Music InnerTube modules — search, playlists, captions, comments, regions, and trending.
+                  {/* Material 3 Tonal Action Strip */}
+                  <div className="rounded-3xl bg-[var(--surface)] border border-[var(--hairline)] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <p className="text-xs sm:text-sm text-[var(--muted)] text-pretty">
+                      14 key-free YouTube modules — search, playlists, captions, live comments, regions, and trending.
                     </p>
-                    <div className="flex items-center gap-5 shrink-0">
-                      <button
+                    <div className="flex items-center gap-2 shrink-0">
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => {
                           setActiveSection("search");
                           scrollToTop();
                         }}
-                        className="inline-flex items-center gap-1 font-medium text-[#141413] dark:text-[#F4F3EF] hover:text-[#D92D20] dark:hover:text-[#EF4444] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] border border-[var(--hairline)] px-4 py-2 text-xs font-semibold text-[var(--ink)] transition-colors cursor-pointer"
                       >
-                        <span>Search YouTube</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
-                      <button
+                        <span>Search</span>
+                        <ArrowRight className="size-3.5" />
+                      </motion.button>
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.96 }}
                         onClick={() => {
                           setActiveSection("endpoints");
                           scrollToTop();
                         }}
-                        className="inline-flex items-center gap-1 font-medium text-[#141413] dark:text-[#F4F3EF] hover:text-[#D92D20] dark:hover:text-[#EF4444] transition-colors cursor-pointer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[var(--accent-container)] px-4 py-2 text-xs font-semibold text-[var(--accent)] hover:opacity-90 transition-opacity cursor-pointer"
                       >
                         <span>API Directory</span>
-                        <ArrowRight className="w-3.5 h-3.5" />
-                      </button>
+                        <ArrowRight className="size-3.5" />
+                      </motion.button>
                     </div>
                   </div>
                 </section>
@@ -607,30 +621,39 @@ export default function App() {
                   cachedAt={videoCachedAt}
                 />
               )}
-            </>
+            </motion.div>
           )}
 
           {/* SEARCH & API DIRECTORY SECTIONS */}
           {(activeSection === "search" || activeSection === "endpoints") && (
-            <YouTubeApiExplorer
-              mode={activeSection}
-              onOpenVideo={(videoId) => handleExtract(videoId)}
-              onOpenChannel={(channelId) => handleAnalyzeChannel(channelId)}
-              onNotify={addToast}
-            />
+            <motion.div
+              key={`section-${activeSection}`}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+            >
+              <YouTubeApiExplorer
+                mode={activeSection}
+                onOpenVideo={(videoId) => handleExtract(videoId)}
+                onOpenChannel={(channelId) => handleAnalyzeChannel(channelId)}
+                onNotify={addToast}
+              />
+            </motion.div>
           )}
+          </AnimatePresence>
 
           {/* Minimal Editorial Footer + GitHub Creator Card */}
-          <footer className="border-t border-[#E6E4DD] dark:border-[#232328] pt-8 pb-10 space-y-6 text-xs text-[#62605B] dark:text-[#9A9891]">
+          <footer className="border-t border-[var(--hairline)] pt-8 pb-6 space-y-6 text-xs text-[var(--muted)]">
             <GithubCreatorCard />
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2">
               <div className="flex items-center gap-2">
-                <span className="font-display text-sm font-semibold text-[#141413] dark:text-[#F4F3EF]">
+                <span className="font-display text-sm font-semibold text-[var(--ink)]">
                   YTIntel
                 </span>
                 <span aria-hidden="true">·</span>
-                <span>Key-Free YouTube Intelligence Dossier</span>
+                <span>Live Key-Free YouTube Intelligence</span>
               </div>
 
               <div className="flex items-center gap-4">
@@ -640,7 +663,7 @@ export default function App() {
                     setActiveSection("dossier");
                     scrollToTop();
                   }}
-                  className="hover:text-[#141413] dark:hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                  className="hover:text-[var(--ink)] transition-colors cursor-pointer"
                 >
                   Dossier
                 </button>
@@ -650,7 +673,7 @@ export default function App() {
                     setActiveSection("search");
                     scrollToTop();
                   }}
-                  className="hover:text-[#141413] dark:hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                  className="hover:text-[var(--ink)] transition-colors cursor-pointer"
                 >
                   Search
                 </button>
@@ -660,7 +683,7 @@ export default function App() {
                     setActiveSection("endpoints");
                     scrollToTop();
                   }}
-                  className="hover:text-[#141413] dark:hover:text-[#F4F3EF] transition-colors cursor-pointer"
+                  className="hover:text-[var(--ink)] transition-colors cursor-pointer"
                 >
                   API Directory
                 </button>
@@ -673,5 +696,6 @@ export default function App() {
       {/* Global Toast Notification Container */}
       <ToastContainer toasts={toasts} onDismiss={removeToast} onClose={removeToast} />
     </div>
+    </MotionConfig>
   );
 }
