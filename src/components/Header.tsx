@@ -66,6 +66,27 @@ export const Header: React.FC<HeaderProps> = ({
       url: `${origin}/api/yt/captions?videoId=dQw4w9WgXcQ`,
       cmd: `curl "${origin}/api/yt/captions?videoId=dQw4w9WgXcQ"`,
     },
+    {
+      id: "comments",
+      label: "Video Comments",
+      method: "POST",
+      url: `${origin}/api/comments`,
+      cmd: `curl -X POST "${origin}/api/comments" -H "Content-Type: application/json" -d '{"videoId":"tg2MwT5FPdY"}'`,
+    },
+    {
+      id: "playlists",
+      label: "Channel Playlists",
+      method: "GET",
+      url: `${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg`,
+      cmd: `curl "${origin}/api/yt/playlists?channelId=UCj22tfcQrWG7EMEKS0qLeEg"`,
+    },
+    {
+      id: "analyze",
+      label: "Creator SEO & Hook Analysis",
+      method: "POST",
+      url: `${origin}/api/analyze-video`,
+      cmd: `curl -X POST "${origin}/api/analyze-video" -H "Content-Type: application/json" -d '{"title":"My Video Title","description":"...","tags":["tech"],"views":10000,"likes":500}'`,
+    },
   ];
 
   const handleCopy = async (id: string, text: string) => {

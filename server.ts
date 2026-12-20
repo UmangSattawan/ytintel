@@ -5,7 +5,13 @@ import dotenv from "dotenv";
 // (vite is loaded dynamically only in non-production mode)
 import { GoogleGenAI, Type } from "@google/genai";
 import {
+  buildLocalCreatorAnalysis,
+  fetchNoApiChannelActivities,
+  fetchNoApiChannelPlaylists,
+  fetchNoApiChannelSections,
   fetchNoApiChannelVideos,
+  fetchNoApiComments,
+  fetchNoApiPlaylistItems,
   fetchNoApiTrending,
   fetchNoApiVideoItem,
   resolveNoApiChannelItem,
@@ -744,7 +750,15 @@ app.post("/api/extract", async (req, res) => {
       nextPageToken: undefined
     };
 
-    if (HAS_YT_API_KEY) {
+    if (!HAS_YT_API_KEY) {
+      try {
+        const cm = await fetchNoApiComments(videoId, undefined, 25);
+        commentsData.items = cm.items;
+        commentsData.nextPageToken = cm.nextPageToken;
+      } catch (err) {
+        console.warn("No-API comments fetch warning:", err);
+      }
+    } else {
       try {
         const commentsUrl = `https://youtube.googleapis.com/youtube/v3/commentThreads?videoId=${videoId}&part=snippet,replies&maxResults=25&order=relevance&key=${YOUTUBE_API_KEY}`;
         const commentsRes = await fetch(commentsUrl);
@@ -1065,6 +1079,14 @@ app.post("/api/comments", async (req, res) => {
   }
 
   try {
+    if (!HAS_YT_API_KEY) {
+      const cm = await fetchNoApiComments(videoId, pageToken, Number(maxResults) || 25);
+      return res.json({
+        ...cm,
+        source: "innertube-no-api"
+      });
+    }
+
     let url = `https://youtube.googleapis.com/youtube/v3/commentThreads?videoId=${videoId}&part=snippet,replies&maxResults=${maxResults}&order=${order}&key=${YOUTUBE_API_KEY}`;
     if (pageToken) {
       url += `&pageToken=${encodeURIComponent(pageToken)}`;
@@ -1836,9 +1858,7 @@ async function handleAiAnalysis(req: express.Request, res: express.Response) {
 
     const geminiApiKey = process.env.GEMINI_API_KEY;
     if (!geminiApiKey) {
-      return res.status(500).json({
-        error: "GEMINI_API_KEY is not configured on the server. Please ensure your Gemini API key is configured."
-      });
+      return res.json(buildLocalCreatorAnalysis(videoData, comments));
     }
 
     const ai = new GoogleGenAI({
@@ -2075,6 +2095,37 @@ async function cachedYouTubeGet(
       const target = params.forHandle || params.id || params.forUsername || "";
       return resolveNoApiChannelItem(target)
         .then((ch) => res.json({ items: ch ? [ch] : [], meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "playlists" && params.channelId) {
+      return fetchNoApiChannelPlaylists(params.channelId, Number(params.maxResults) || 25)
+        .then((payload) => res.json({ ...payload, meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "playlistItems" && params.playlistId) {
+      return fetchNoApiPlaylistItems(params.playlistId, Number(params.maxResults) || 25)
+        .then((payload) => res.json({ ...payload, meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "channelSections" && params.channelId) {
+      return fetchNoApiChannelSections(params.channelId)
+        .then((payload) => res.json({ ...payload, meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "activities" && params.channelId) {
+      return fetchNoApiChannelActivities(params.channelId, Number(params.maxResults) || 20)
+        .then((payload) => res.json({ ...payload, meta: { cached: false, source: "innertube-no-api" } }))
+        .catch((err) => res.status(500).json({ error: err.message }));
+    }
+    if (resourcePath === "commentThreads") {
+      const targetVideoPromise = params.videoId
+        ? Promise.resolve(params.videoId)
+        : params.allThreadsRelatedToChannelId
+          ? fetchNoApiChannelVideos(params.allThreadsRelatedToChannelId).then((r) => r.videoDetailsList[0]?.id || "")
+          : Promise.resolve("");
+      return targetVideoPromise
+        .then((vid) => (vid ? fetchNoApiComments(vid, params.pageToken, Number(params.maxResults) || 20) : { items: [] }))
+        .then((payload) => res.json({ ...payload, meta: { cached: false, source: "innertube-no-api" } }))
         .catch((err) => res.status(500).json({ error: err.message }));
     }
     if (resourcePath === "captions" && params.videoId) {
@@ -2738,6 +2789,14 @@ app.get("/api/yt/activities", (req, res) => {
 
 // 10. subscriptions.list (public channel subscriptions, graceful handling when private)
 app.get("/api/yt/subscriptions", async (req, res) => {
+  if (!HAS_YT_API_KEY) {
+    return res.json({
+      private: true,
+      message: "Channel subscriptions are private or require an official YouTube Data API key.",
+      items: [],
+      meta: { cached: false, source: "innertube-no-api" }
+    });
+  }
   const startTime = Date.now();
   const channelId = typeof req.query.channelId === "string" ? req.query.channelId.trim() : "";
   const maxResults = clampMaxResults(req.query.maxResults, 20, 50);
